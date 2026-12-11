@@ -49,6 +49,7 @@ public static class MatchProfiler
         _sampleCount = 0;
         MatchAirshipOptimizer.ResetCounters();
         MatchExplosionOptimizer.ResetCounters();
+        MatchCloudOptimizer.ResetCounters();
     }
 
     [HarmonyPatch(typeof(Mission), nameof(Mission.Awake))]
@@ -164,7 +165,12 @@ public static class MatchProfiler
         sb.AppendLine($"    Coalesced / Capped / Culled:  {MatchExplosionOptimizer.ExplosionsCoalesced} / {MatchExplosionOptimizer.ExplosionsCapped} / {MatchExplosionOptimizer.ExplosionsCulledOffscreen}");
         sb.AppendLine($"    Lights Suppressed:            {MatchExplosionOptimizer.ExplosionLightsSuppressed}");
         sb.AppendLine($"    Damping Updates Optimized:    {MatchExplosionOptimizer.DampingUpdatesOptimized}");
-        sb.Append($"    Peak Concurrent Explosions:   {MatchExplosionOptimizer.PeakActiveExplosions}");
+        sb.AppendLine($"    Peak Concurrent Explosions:   {MatchExplosionOptimizer.PeakActiveExplosions}");
+        sb.AppendLine($"  Cloud Optimizer (enabled={MatchCloudOptimizer.Enabled}):");
+        sb.AppendLine($"    Clouds Initialized Optimized: {MatchCloudOptimizer.CloudsInitializedOptimized}");
+        sb.AppendLine($"    Cloud Fade Updates Skipped:   {MatchCloudOptimizer.CloudFadeUpdatesSkipped}");
+        sb.AppendLine($"    Quad Cloud Rebuilds Skipped:  {MatchCloudOptimizer.QuadCloudRebuildsSkipped}");
+        sb.Append($"    Weather Cell Updates Skipped: {MatchCloudOptimizer.WeatherCellUpdatesThrottled}");
 
         MuseLog.Info(sb.ToString());
     }
