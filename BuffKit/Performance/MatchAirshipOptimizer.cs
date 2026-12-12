@@ -7,7 +7,8 @@ namespace BuffKit.Performance;
 
 /// <summary>
 /// Reduces per-frame CPU and GC overhead that scales with the number of active airships in a match:
-/// eliminates per-frame array/delegate allocations, caches Animation lookups on gun turrets,
+/// eliminates per-frame array/delegate/LINQ allocations (including ShipAssetBehaviour armor status transitions
+/// and UIRepairComponentView filtering), caches Animation and Collider lookups,
 /// and throttles distant non-local airship visuals (flags, balloon blends, light culling, gun glow).
 /// </summary>
 [HarmonyPatch]
@@ -30,6 +31,14 @@ public static class MatchAirshipOptimizer
     internal static long LightCullsSkipped { get; private set; }
     internal static long BalloonBlendsThrottled { get; private set; }
     internal static long FlagUpdatesThrottled { get; private set; }
+    internal static long ArmorStatusAllocsAvoided { get; private set; }
+    internal static long RepairViewAllocsAvoided { get; private set; }
+
+    private struct ArmorStatusState
+    {
+        public CompositeEffectSet StatusEffects;
+        public int Bucket; // 0 = Destroyed (ArmorHealth == 0f), 1 = Damaged (< 0.5f), 2 = Healthy (>= 0.5f)
+    }
 
     private static int _cachedCamFrame = -1;
     private static bool _cachedHasCam;
@@ -39,6 +48,12 @@ public static class MatchAirshipOptimizer
     private static readonly Dictionary<int, Animation> _gunAnimCache = new();
     private static readonly Dictionary<int, Comparison<LightEffect>> _lightComparerCache = new();
     private static readonly Dictionary<int, float> _nextLightCullTime = new();
+    private static readonly Dictionary<int, ArmorStatusState> _armorStatusCache = new();
+    private static readonly List<Repairable> _repairIndicatorScratch = new(16);
+    private static Collider _lastRepairCollider;
+    private static Repairable _cachedRepairable;
+    private static Collider _lastHelmCollider;
+    private static UsablePart _cachedHelm;
 
     private static void Prepare()
     {
@@ -56,6 +71,8 @@ public static class MatchAirshipOptimizer
         LightCullsSkipped = 0;
         BalloonBlendsThrottled = 0;
         FlagUpdatesThrottled = 0;
+        ArmorStatusAllocsAvoided = 0;
+        RepairViewAllocsAvoided = 0;
     }
 
     internal static void ClearCaches()
@@ -63,6 +80,12 @@ public static class MatchAirshipOptimizer
         _gunAnimCache.Clear();
         _lightComparerCache.Clear();
         _nextLightCullTime.Clear();
+        _armorStatusCache.Clear();
+        _repairIndicatorScratch.Clear();
+        _lastRepairCollider = null;
+        _cachedRepairable = null;
+        _lastHelmCollider = null;
+        _cachedHelm = null;
     }
 
     /// <summary>
@@ -357,6 +380,189 @@ public static class MatchAirshipOptimizer
         }
 
         return true;
+    }
+
+    [HarmonyPatch(typeof(ShipAssetBehaviour), nameof(ShipAssetBehaviour.Update))]
+    [HarmonyPrefix]
+    private static bool ShipAssetBehaviour_Update_Prefix(ShipAssetBehaviour __instance)
+    {
+        if (!_enabled || __instance == null) return true;
+
+        __instance.RebuildCacheIfNeeded();
+
+        if (!__instance.collideLastUpdate && __instance.scrapeTimer > 1f)
+        {
+            __instance.StopScrapeEffect();
+        }
+        else
+        {
+            __instance.collideLastUpdate = false;
+            __instance.scrapeTimer += Time.deltaTime;
+        }
+
+        var statusEffects = __instance.statusEffects;
+        if (statusEffects != null)
+        {
+            var armorHealth = __instance.ArmorHealth;
+            var bucket = armorHealth == 0f ? 0 : (armorHealth < 0.5f ? 1 : 2);
+            var id = __instance.GetInstanceID();
+
+            if (!_armorStatusCache.TryGetValue(id, out var prev) || prev.StatusEffects != statusEffects || prev.Bucket != bucket)
+            {
+                if (bucket == 0)
+                {
+                    statusEffects.StartAll("DestroyedArmor", default(KeyValuePair<EffectParameterOptions, float>));
+                    statusEffects.EndAll("DamagedArmor");
+                }
+                else if (bucket == 1)
+                {
+                    statusEffects.EndAll("DestroyedArmor");
+                    statusEffects.StartAll("DamagedArmor", default(KeyValuePair<EffectParameterOptions, float>));
+                }
+                else
+                {
+                    statusEffects.EndAll("DestroyedArmor");
+                    statusEffects.EndAll("DamagedArmor");
+                }
+
+                _armorStatusCache[id] = new ArmorStatusState { StatusEffects = statusEffects, Bucket = bucket };
+            }
+            else
+            {
+                ArmorStatusAllocsAvoided++;
+            }
+        }
+
+        if (__instance.nightOnly != null)
+        {
+            var isNight = Muse.Environment.SkyLighting.EnvironmentConfig.IsNight;
+            if (__instance.nightOnly.activeSelf != isNight)
+            {
+                __instance.nightOnly.SetActive(isNight);
+            }
+        }
+
+        return false;
+    }
+
+    [HarmonyPatch(typeof(ShipAssetBehaviour), nameof(ShipAssetBehaviour.LoadDamageEffects))]
+    [HarmonyPostfix]
+    private static void ShipAssetBehaviour_LoadDamageEffects_Postfix(ShipAssetBehaviour __instance)
+    {
+        if (__instance != null)
+        {
+            _armorStatusCache.Remove(__instance.GetInstanceID());
+        }
+    }
+
+    [HarmonyPatch(typeof(UIRepairComponentView), nameof(UIRepairComponentView.LateUpdate))]
+    [HarmonyPrefix]
+    private static bool UIRepairComponentView_LateUpdate_Prefix(UIRepairComponentView __instance)
+    {
+        if (!_enabled || __instance == null) return true;
+
+        var local = NetworkedPlayer.Local;
+        var currentShip = local != null ? local.CurrentShip : null;
+        if (!UIRepairComponentView.instance.root.Activated
+            || local == null
+            || currentShip == null
+            || LocalCharacterMotion.Instance == null)
+        {
+            __instance.HideInspector();
+            __instance.lastInRangeRepairable = null;
+            __instance.inRangeRepairable = null;
+            __instance.inRangeHelm = null;
+            __instance.hullComponent = null;
+            return false;
+        }
+
+        if (__instance.hullComponent == null
+            || !__instance.hullComponent.enabled
+            || !__instance.hullComponent.gameObject.activeInHierarchy)
+        {
+            __instance.reAcquireHull = true;
+        }
+
+        var repairables = currentShip.Repairables;
+        if (__instance.reAcquireHull)
+        {
+            for (var i = 0; i < repairables.Count; i++)
+            {
+                var r = repairables[i];
+                if (r.Type == LocalShipPartType.Hull)
+                {
+                    __instance.hullComponent = r as Hull;
+                    if (__instance.hullComponent != null)
+                    {
+                        __instance.reAcquireHull = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        var motion = LocalCharacterMotion.Instance;
+        var onRepair = motion.OnRepair;
+        if (onRepair != null)
+        {
+            if (onRepair != _lastRepairCollider)
+            {
+                _lastRepairCollider = onRepair;
+                _cachedRepairable = onRepair.GetComponent<Repairable>();
+            }
+            __instance.inRangeRepairable = _cachedRepairable;
+        }
+        else
+        {
+            __instance.inRangeRepairable = null;
+            var onHelm = motion.OnHelm;
+            if (onHelm != null)
+            {
+                if (onHelm != _lastHelmCollider)
+                {
+                    _lastHelmCollider = onHelm;
+                    _cachedHelm = onHelm.GetComponent<UsablePart>();
+                }
+                __instance.inRangeHelm = _cachedHelm;
+            }
+            else
+            {
+                __instance.inRangeHelm = null;
+            }
+        }
+
+        _repairIndicatorScratch.Clear();
+        var inRange = __instance.inRangeRepairable;
+        var threshold = RepairComponentView.DISPLAY_THRESHOLD;
+        for (var i = 0; i < repairables.Count; i++)
+        {
+            var r = repairables[i];
+            if (inRange != null && r == inRange)
+            {
+                continue;
+            }
+            if (r.NormalizedHealth < threshold)
+            {
+                _repairIndicatorScratch.Add(r);
+            }
+        }
+        __instance.DrawIndicators(_repairIndicatorScratch);
+
+        if (UIManager.CharacterInputMode == CharacterInputMode.Player)
+        {
+            UsablePart target = __instance.inRangeRepairable != null
+                ? (UsablePart)__instance.inRangeRepairable
+                : __instance.inRangeHelm;
+            __instance.DrawInspector(target);
+        }
+        else
+        {
+            __instance.HideInspector();
+        }
+
+        __instance.lastInRangeRepairable = __instance.inRangeRepairable;
+        RepairViewAllocsAvoided++;
+        return false;
     }
 
     [HarmonyPatch(typeof(Mission), nameof(Mission.OnDisable))]

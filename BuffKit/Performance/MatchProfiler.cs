@@ -160,6 +160,8 @@ public static class MatchProfiler
         sb.AppendLine($"    Light Culls Skipped:          {MatchAirshipOptimizer.LightCullsSkipped}");
         sb.AppendLine($"    Balloon Blends Throttled:     {MatchAirshipOptimizer.BalloonBlendsThrottled}");
         sb.AppendLine($"    SineFlag Updates Throttled:   {MatchAirshipOptimizer.FlagUpdatesThrottled}");
+        sb.AppendLine($"    Armor Status Allocs Avoided:  {MatchAirshipOptimizer.ArmorStatusAllocsAvoided}");
+        sb.AppendLine($"    Repair View Allocs Avoided:   {MatchAirshipOptimizer.RepairViewAllocsAvoided}");
         sb.AppendLine($"  Explosion Optimizer (enabled={MatchExplosionOptimizer.Enabled}):");
         sb.AppendLine($"    Requested / Allowed:          {MatchExplosionOptimizer.TotalExplosionsRequested} / {MatchExplosionOptimizer.ExplosionsAllowed}");
         sb.AppendLine($"    Coalesced / Capped / Culled:  {MatchExplosionOptimizer.ExplosionsCoalesced} / {MatchExplosionOptimizer.ExplosionsCapped} / {MatchExplosionOptimizer.ExplosionsCulledOffscreen}");
