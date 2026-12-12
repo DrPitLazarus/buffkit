@@ -53,6 +53,7 @@ public static class MatchProfiler
         _startGcGen0 = GC.CollectionCount(0);
         _startManagedBytes = GC.GetTotalMemory(false);
         MatchAirshipOptimizer.ResetCounters();
+        MatchAvatarOptimizer.ResetCounters();
         MatchExplosionOptimizer.ResetCounters();
         MatchCloudOptimizer.ResetCounters();
         MatchHudOptimizer.ResetCounters();
@@ -173,6 +174,7 @@ public static class MatchProfiler
         sb.AppendLine($"    Balloon Blends Throttled:     {MatchAirshipOptimizer.BalloonBlendsThrottled}");
         sb.AppendLine($"    SineFlag Updates Throttled:   {MatchAirshipOptimizer.FlagUpdatesThrottled}");
         sb.AppendLine($"    Armor Status Allocs Avoided:  {MatchAirshipOptimizer.ArmorStatusAllocsAvoided}");
+        sb.AppendLine($"    NPC Status Allocs Avoided:    {MatchAirshipOptimizer.NpcStatusAllocsAvoided}");
         sb.AppendLine($"    Repair View Allocs Avoided:   {MatchAirshipOptimizer.RepairViewAllocsAvoided}");
         sb.AppendLine($"    Repairable LateUpdate Skip:   {MatchAirshipOptimizer.RepairableLateUpdatesSkipped}");
         sb.AppendLine($"    Decals Culled/Throttled:      {MatchAirshipOptimizer.DecalsCulled}");
@@ -198,7 +200,12 @@ public static class MatchProfiler
         sb.AppendLine($"    Compass Updates Throttled:    {MatchHudOptimizer.CompassUpdatesThrottled}");
         sb.AppendLine($"    Sibling Reorders Skipped:     {MatchHudOptimizer.SiblingReordersSkipped}");
         sb.AppendLine($"    Map Grid Redraws Skipped:     {MatchHudOptimizer.MapGridRedrawsSkipped}");
-        sb.Append($"    Latency Updates Skipped:      {MatchHudOptimizer.LatencyUpdatesSkipped}");
+        sb.AppendLine($"    Latency Updates Skipped:      {MatchHudOptimizer.LatencyUpdatesSkipped}");
+        sb.AppendLine($"  Avatar Optimizer (enabled={MatchAvatarOptimizer.Enabled}):");
+        sb.AppendLine($"    Avatar Anim Updates Skipped:  {MatchAvatarOptimizer.AvatarAnimUpdatesSkipped}");
+        sb.AppendLine($"    Avatar IK Updates Skipped:    {MatchAvatarOptimizer.AvatarIkUpdatesSkipped}");
+        sb.AppendLine($"    Mesh Skinning Skipped:        {MatchAvatarOptimizer.MeshSkinningSkipped}");
+        sb.Append($"    Peak Avatars Culled:          {MatchAvatarOptimizer.PeakAvatarsCulled}");
 
         MuseLog.Info(sb.ToString());
     }

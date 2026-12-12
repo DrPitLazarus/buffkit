@@ -43,6 +43,7 @@ public static class MatchAirshipOptimizer
     internal static long BalloonBlendsThrottled { get; private set; }
     internal static long FlagUpdatesThrottled { get; private set; }
     internal static long ArmorStatusAllocsAvoided { get; private set; }
+    internal static long NpcStatusAllocsAvoided { get; private set; }
     internal static long RepairViewAllocsAvoided { get; private set; }
     internal static long RepairableLateUpdatesSkipped { get; private set; }
     internal static long DecalsCulled { get; private set; }
@@ -56,6 +57,15 @@ public static class MatchAirshipOptimizer
     {
         public CompositeEffectSet StatusEffects;
         public int Bucket; // 0 = Destroyed (ArmorHealth == 0f), 1 = Damaged (< 0.5f), 2 = Healthy (>= 0.5f)
+    }
+
+    private sealed class NpcEffectState
+    {
+        public CompositeEffectSet HullEffects;
+        public CompositeEffectSet BalloonEffects;
+        public sbyte HullFire = -1;
+        public sbyte BalloonFire = -1;
+        public sbyte BalloonDamage = -1;
     }
 
     private struct GunAnimStateEntry
@@ -99,6 +109,7 @@ public static class MatchAirshipOptimizer
     private static readonly Dictionary<int, GunAnimStateEntry> _gunAnimStateCache = new();
     private static readonly Dictionary<int, float> _nextLightCullTime = new();
     private static readonly Dictionary<int, ArmorStatusState> _armorStatusCache = new();
+    private static readonly Dictionary<int, NpcEffectState> _npcEffectCache = new();
     private static readonly Dictionary<int, ShipCullState> _shipCullStates = new();
     private static readonly List<int> _staleShipIds = new();
     private static float _nextShipCullTime;
@@ -136,6 +147,7 @@ public static class MatchAirshipOptimizer
         BalloonBlendsThrottled = 0;
         FlagUpdatesThrottled = 0;
         ArmorStatusAllocsAvoided = 0;
+        NpcStatusAllocsAvoided = 0;
         RepairViewAllocsAvoided = 0;
         RepairableLateUpdatesSkipped = 0;
         DecalsCulled = 0;
@@ -155,6 +167,7 @@ public static class MatchAirshipOptimizer
         _gunAnimStateCache.Clear();
         _nextLightCullTime.Clear();
         _armorStatusCache.Clear();
+        _npcEffectCache.Clear();
         _repairIndicatorScratch.Clear();
         _lastRepairCollider = null;
         _cachedRepairable = null;
@@ -664,6 +677,73 @@ public static class MatchAirshipOptimizer
         if (__instance != null)
         {
             _armorStatusCache.Remove(__instance.GetInstanceID());
+        }
+    }
+
+    private static NpcEffectState GetNpcEffectState(int id)
+    {
+        if (!_npcEffectCache.TryGetValue(id, out var state))
+        {
+            state = new NpcEffectState();
+            _npcEffectCache[id] = state;
+        }
+        return state;
+    }
+
+    private static bool CheckAndUpdateNpcEffect(
+        CompositeEffectSet effectSet,
+        bool active,
+        ref CompositeEffectSet cachedSet,
+        ref sbyte cachedState)
+    {
+        if (effectSet == null) return false;
+
+        var next = (sbyte)(active ? 1 : 0);
+        if (cachedSet == effectSet && cachedState == next)
+        {
+            NpcStatusAllocsAvoided++;
+            return false;
+        }
+
+        cachedSet = effectSet;
+        cachedState = next;
+        return true;
+    }
+
+    [HarmonyPatch(typeof(NPCAirshipAssetBehaviour), nameof(NPCAirshipAssetBehaviour.HullFireEffect), new[] { typeof(bool) })]
+    [HarmonyPrefix]
+    private static bool NPCAirshipAssetBehaviour_HullFireEffect_Prefix(NPCAirshipAssetBehaviour __instance, bool isIgnited)
+    {
+        if (!_enabled || __instance == null) return true;
+        var state = GetNpcEffectState(__instance.GetInstanceID());
+        return CheckAndUpdateNpcEffect(__instance.hullStatusEffect, isIgnited, ref state.HullEffects, ref state.HullFire);
+    }
+
+    [HarmonyPatch(typeof(NPCAirshipAssetBehaviour), nameof(NPCAirshipAssetBehaviour.BalloonFireEffect), new[] { typeof(bool) })]
+    [HarmonyPrefix]
+    private static bool NPCAirshipAssetBehaviour_BalloonFireEffect_Prefix(NPCAirshipAssetBehaviour __instance, bool isIgnited)
+    {
+        if (!_enabled || __instance == null) return true;
+        var state = GetNpcEffectState(__instance.GetInstanceID());
+        return CheckAndUpdateNpcEffect(__instance.balloonStatusEffects, isIgnited, ref state.BalloonEffects, ref state.BalloonFire);
+    }
+
+    [HarmonyPatch(typeof(NPCAirshipAssetBehaviour), nameof(NPCAirshipAssetBehaviour.BalloonDamageEffect), new[] { typeof(bool) })]
+    [HarmonyPrefix]
+    private static bool NPCAirshipAssetBehaviour_BalloonDamageEffect_Prefix(NPCAirshipAssetBehaviour __instance, bool hasNoHealth)
+    {
+        if (!_enabled || __instance == null) return true;
+        var state = GetNpcEffectState(__instance.GetInstanceID());
+        return CheckAndUpdateNpcEffect(__instance.balloonStatusEffects, hasNoHealth, ref state.BalloonEffects, ref state.BalloonDamage);
+    }
+
+    [HarmonyPatch(typeof(NPCAirshipAssetBehaviour), nameof(NPCAirshipAssetBehaviour.LoadDamageEffects))]
+    [HarmonyPostfix]
+    private static void NPCAirshipAssetBehaviour_LoadDamageEffects_Postfix(NPCAirshipAssetBehaviour __instance)
+    {
+        if (__instance != null)
+        {
+            _npcEffectCache.Remove(__instance.GetInstanceID());
         }
     }
 
