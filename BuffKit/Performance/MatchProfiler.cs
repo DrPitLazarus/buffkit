@@ -57,6 +57,7 @@ public static class MatchProfiler
         MatchExplosionOptimizer.ResetCounters();
         MatchCloudOptimizer.ResetCounters();
         MatchHudOptimizer.ResetCounters();
+        MatchOutlineOptimizer.ResetCounters();
         MatchWaterOptimizer.ResetCounters();
     }
 
@@ -205,7 +206,10 @@ public static class MatchProfiler
         sb.AppendLine($"    Avatar Anim Updates Skipped:  {MatchAvatarOptimizer.AvatarAnimUpdatesSkipped}");
         sb.AppendLine($"    Avatar IK Updates Skipped:    {MatchAvatarOptimizer.AvatarIkUpdatesSkipped}");
         sb.AppendLine($"    Mesh Skinning Skipped:        {MatchAvatarOptimizer.MeshSkinningSkipped}");
-        sb.Append($"    Peak Avatars Culled:          {MatchAvatarOptimizer.PeakAvatarsCulled}");
+        sb.AppendLine($"    Peak Avatars Culled:          {MatchAvatarOptimizer.PeakAvatarsCulled}");
+        sb.AppendLine($"  Outline Optimizer (enabled={MatchOutlineOptimizer.Enabled}):");
+        sb.AppendLine($"    Outline Passes Optimized:     {MatchOutlineOptimizer.OutlinePassesOptimized}");
+        sb.Append($"    Empty Outline Passes Skipped: {MatchOutlineOptimizer.EmptyOutlinePassesSkipped}");
 
         MuseLog.Info(sb.ToString());
     }

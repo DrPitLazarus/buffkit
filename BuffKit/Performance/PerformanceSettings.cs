@@ -19,6 +19,7 @@ internal static class PerformanceSettings
         MatchCloudOptimizer.RegisterSettings();
         MatchExplosionOptimizer.RegisterSettings();
         MatchHudOptimizer.RegisterSettings();
+        MatchOutlineOptimizer.RegisterSettings();
         MatchWaterOptimizer.RegisterSettings();
         MatchProfiler.RegisterSettings();
         StartupProfiler.RegisterSettings();
