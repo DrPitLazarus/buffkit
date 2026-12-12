@@ -55,6 +55,7 @@ public static class MatchProfiler
         MatchAirshipOptimizer.ResetCounters();
         MatchExplosionOptimizer.ResetCounters();
         MatchCloudOptimizer.ResetCounters();
+        MatchHudOptimizer.ResetCounters();
         MatchWaterOptimizer.ResetCounters();
     }
 
@@ -191,7 +192,13 @@ public static class MatchProfiler
         sb.AppendLine($"    Reflection Passes Rendered:   {MatchWaterOptimizer.ReflectionPassesRendered}");
         sb.AppendLine($"    Reflection Passes Skipped:    {MatchWaterOptimizer.ReflectionPassesSkipped}");
         sb.AppendLine($"    Reflection Shadows Avoided:   {MatchWaterOptimizer.ShadowPassesAvoided}");
-        sb.Append($"    Water Shader Updates Skipped: {MatchWaterOptimizer.WaterShaderUpdatesSkipped}");
+        sb.AppendLine($"    Water Shader Updates Skipped: {MatchWaterOptimizer.WaterShaderUpdatesSkipped}");
+        sb.AppendLine($"  HUD Optimizer (enabled={MatchHudOptimizer.Enabled}):");
+        sb.AppendLine($"    Screen Markers Optimized:     {MatchHudOptimizer.ScreenMarkerUpdatesOptimized}");
+        sb.AppendLine($"    Compass Updates Throttled:    {MatchHudOptimizer.CompassUpdatesThrottled}");
+        sb.AppendLine($"    Sibling Reorders Skipped:     {MatchHudOptimizer.SiblingReordersSkipped}");
+        sb.AppendLine($"    Map Grid Redraws Skipped:     {MatchHudOptimizer.MapGridRedrawsSkipped}");
+        sb.Append($"    Latency Updates Skipped:      {MatchHudOptimizer.LatencyUpdatesSkipped}");
 
         MuseLog.Info(sb.ToString());
     }

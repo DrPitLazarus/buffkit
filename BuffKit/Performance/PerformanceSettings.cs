@@ -17,6 +17,7 @@ internal static class PerformanceSettings
         MatchAirshipOptimizer.RegisterSettings();
         MatchCloudOptimizer.RegisterSettings();
         MatchExplosionOptimizer.RegisterSettings();
+        MatchHudOptimizer.RegisterSettings();
         MatchWaterOptimizer.RegisterSettings();
         MatchProfiler.RegisterSettings();
         StartupProfiler.RegisterSettings();
