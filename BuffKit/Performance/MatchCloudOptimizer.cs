@@ -20,7 +20,6 @@ public static class MatchCloudOptimizer
     private const float FarAngleRebuildThreshold = 0.02f;
 
     private static bool _enabled = true;
-    private static bool _firstPrepare = true;
 
     internal static bool Enabled => _enabled;
 
@@ -31,9 +30,11 @@ public static class MatchCloudOptimizer
 
     private static void Prepare()
     {
-        if (!_firstPrepare) return;
-        _firstPrepare = false;
+        PerformanceSettings.EnsureRegistered();
+    }
 
+    internal static void RegisterSettings()
+    {
         Settings.Settings.Instance.AddEntry("performance", "performance/optimize cloud effects", v => _enabled = v, _enabled);
     }
 

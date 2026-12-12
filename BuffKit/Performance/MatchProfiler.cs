@@ -16,7 +16,6 @@ public static class MatchProfiler
     private const int MaxSamples = 4096;
 
     private static bool _enabled = false;
-    private static bool _firstPrepare = true;
     private static bool _matchActive;
 
     private static int _frameCount;
@@ -34,9 +33,11 @@ public static class MatchProfiler
 
     private static void Prepare()
     {
-        if (!_firstPrepare) return;
-        _firstPrepare = false;
+        PerformanceSettings.EnsureRegistered();
+    }
 
+    internal static void RegisterSettings()
+    {
         Settings.Settings.Instance.AddEntry("performance", "performance/log match performance", v => _enabled = v, _enabled);
     }
 
@@ -54,6 +55,7 @@ public static class MatchProfiler
         MatchAirshipOptimizer.ResetCounters();
         MatchExplosionOptimizer.ResetCounters();
         MatchCloudOptimizer.ResetCounters();
+        MatchWaterOptimizer.ResetCounters();
     }
 
     [HarmonyPatch(typeof(Mission), nameof(Mission.Awake))]
@@ -184,7 +186,12 @@ public static class MatchProfiler
         sb.AppendLine($"    Clouds Initialized Optimized: {MatchCloudOptimizer.CloudsInitializedOptimized}");
         sb.AppendLine($"    Cloud Fade Updates Skipped:   {MatchCloudOptimizer.CloudFadeUpdatesSkipped}");
         sb.AppendLine($"    Quad Cloud Rebuilds Skipped:  {MatchCloudOptimizer.QuadCloudRebuildsSkipped}");
-        sb.Append($"    Weather Cell Updates Skipped: {MatchCloudOptimizer.WeatherCellUpdatesThrottled}");
+        sb.AppendLine($"    Weather Cell Updates Skipped: {MatchCloudOptimizer.WeatherCellUpdatesThrottled}");
+        sb.AppendLine($"  Water Optimizer (enabled={MatchWaterOptimizer.Enabled}):");
+        sb.AppendLine($"    Reflection Passes Rendered:   {MatchWaterOptimizer.ReflectionPassesRendered}");
+        sb.AppendLine($"    Reflection Passes Skipped:    {MatchWaterOptimizer.ReflectionPassesSkipped}");
+        sb.AppendLine($"    Reflection Shadows Avoided:   {MatchWaterOptimizer.ShadowPassesAvoided}");
+        sb.Append($"    Water Shader Updates Skipped: {MatchWaterOptimizer.WaterShaderUpdatesSkipped}");
 
         MuseLog.Info(sb.ToString());
     }

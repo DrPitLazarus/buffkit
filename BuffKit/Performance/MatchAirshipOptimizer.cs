@@ -33,7 +33,6 @@ public static class MatchAirshipOptimizer
     private const float MaxDetailRendererSizeSqr = 2.5f * 2.5f;
 
     private static bool _enabled = true;
-    private static bool _firstPrepare = true;
 
     internal static bool Enabled => _enabled;
 
@@ -111,9 +110,11 @@ public static class MatchAirshipOptimizer
 
     private static void Prepare()
     {
-        if (!_firstPrepare) return;
-        _firstPrepare = false;
+        PerformanceSettings.EnsureRegistered();
+    }
 
+    internal static void RegisterSettings()
+    {
         Settings.Settings.Instance.AddEntry("performance", "performance/optimize airships", OnEnabledChanged, _enabled);
     }
 

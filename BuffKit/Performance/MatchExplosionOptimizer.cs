@@ -31,7 +31,6 @@ public static class MatchExplosionOptimizer
     private const int RecentRingSize = 32;
 
     private static bool _enabled = true;
-    private static bool _firstPrepare = true;
 
     internal static bool Enabled => _enabled;
 
@@ -68,9 +67,11 @@ public static class MatchExplosionOptimizer
 
     private static void Prepare()
     {
-        if (!_firstPrepare) return;
-        _firstPrepare = false;
+        PerformanceSettings.EnsureRegistered();
+    }
 
+    internal static void RegisterSettings()
+    {
         Settings.Settings.Instance.AddEntry("performance", "performance/optimize explosion effects", v => _enabled = v, _enabled);
     }
 

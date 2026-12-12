@@ -80,12 +80,17 @@ public static class StartupProfiler
         _firstPrepare = false;
 
         _unityTimeAtModAwakeMs = (long)(Time.realtimeSinceStartup * 1000f);
-        Settings.Settings.Instance.AddEntry("performance", "performance/log startup timings", v => _enabled = v, _enabled);
+        PerformanceSettings.EnsureRegistered();
 
         if (_enabled)
         {
             LogLive("Profiler initialized", $"unityRealtime={_unityTimeAtModAwakeMs}ms");
         }
+    }
+
+    internal static void RegisterSettings()
+    {
+        Settings.Settings.Instance.AddEntry("performance", "performance/log startup timings", v => _enabled = v, _enabled);
     }
 
     private static void LogLive(string stage, string details = null)
