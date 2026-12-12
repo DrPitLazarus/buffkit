@@ -24,6 +24,8 @@ public static class MatchProfiler
     private static float _worstFrameMs;
     private static float _periodicTimer;
     private static int _peakAirships;
+    private static int _startGcGen0;
+    private static long _startManagedBytes;
 
     private static readonly float[] _frameSamplesMs = new float[MaxSamples];
     private static readonly float[] _sortScratch = new float[MaxSamples];
@@ -47,6 +49,8 @@ public static class MatchProfiler
         _peakAirships = 0;
         _sampleWriteIndex = 0;
         _sampleCount = 0;
+        _startGcGen0 = GC.CollectionCount(0);
+        _startManagedBytes = GC.GetTotalMemory(false);
         MatchAirshipOptimizer.ResetCounters();
         MatchExplosionOptimizer.ResetCounters();
         MatchCloudOptimizer.ResetCounters();
@@ -132,10 +136,11 @@ public static class MatchProfiler
     {
         var avgFps = _totalTimeSeconds > 0 ? _frameCount / _totalTimeSeconds : 0;
         var p95Ms = ComputePercentileMs(0.95f);
+        var gcGen0 = GC.CollectionCount(0) - _startGcGen0;
 
         MuseLog.Info(
             $"[MatchProfiler] fpsAvg={avgFps:F1}, p95={p95Ms:F1}ms, worst={_worstFrameMs:F1}ms | " +
-            $"ships={currentAirships} (peak={_peakAirships}) | " +
+            $"ships={currentAirships} (peak={_peakAirships}), gc0={gcGen0} | " +
             $"explosions={MatchExplosionOptimizer.ExplosionsAllowed}/{MatchExplosionOptimizer.TotalExplosionsRequested} " +
             $"(coalesced={MatchExplosionOptimizer.ExplosionsCoalesced}, capped={MatchExplosionOptimizer.ExplosionsCapped}, " +
             $"culled={MatchExplosionOptimizer.ExplosionsCulledOffscreen}, lightsSuppressed={MatchExplosionOptimizer.ExplosionLightsSuppressed}, " +
@@ -147,12 +152,16 @@ public static class MatchProfiler
         var avgFps = _totalTimeSeconds > 0 ? _frameCount / _totalTimeSeconds : 0;
         var avgMs = _frameCount > 0 ? (_totalTimeSeconds * 1000.0) / _frameCount : 0;
         var p95Ms = ComputePercentileMs(0.95f);
+        var gcGen0 = GC.CollectionCount(0) - _startGcGen0;
+        var startMb = _startManagedBytes / (1024.0 * 1024.0);
+        var endMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
 
         var sb = new StringBuilder();
         sb.AppendLine("=== BuffKit Match Performance Summary ===");
         sb.AppendLine($"  Duration / Frames:              {_totalTimeSeconds:F1} s ({_frameCount} frames)");
         sb.AppendLine($"  FPS (avg) / Frame Time:         {avgFps:F1} fps (avg={avgMs:F2} ms, p95={p95Ms:F2} ms, worst={_worstFrameMs:F2} ms)");
         sb.AppendLine($"  Peak Active Airships:           {_peakAirships}");
+        sb.AppendLine($"  GC Gen0 / Managed Heap:         {gcGen0} collections ({startMb:F1} MB -> {endMb:F1} MB)");
         sb.AppendLine($"  Airship Optimizer (enabled={MatchAirshipOptimizer.Enabled}):");
         sb.AppendLine($"    Overlay Allocs Avoided:       {MatchAirshipOptimizer.OverlayAllocsAvoided}");
         sb.AppendLine($"    Gun LateUpdate Cached:        {MatchAirshipOptimizer.GunLateUpdatesCached}");
@@ -162,6 +171,9 @@ public static class MatchProfiler
         sb.AppendLine($"    SineFlag Updates Throttled:   {MatchAirshipOptimizer.FlagUpdatesThrottled}");
         sb.AppendLine($"    Armor Status Allocs Avoided:  {MatchAirshipOptimizer.ArmorStatusAllocsAvoided}");
         sb.AppendLine($"    Repair View Allocs Avoided:   {MatchAirshipOptimizer.RepairViewAllocsAvoided}");
+        sb.AppendLine($"    Repairable LateUpdate Skip:   {MatchAirshipOptimizer.RepairableLateUpdatesSkipped}");
+        sb.AppendLine($"    Decals Culled/Throttled:      {MatchAirshipOptimizer.DecalsCulled}");
+        sb.AppendLine($"    Distant Culling Peak:         LOD={MatchAirshipOptimizer.PeakLodsForced}, mesh={MatchAirshipOptimizer.PeakDetailRenderersCulled}, ps={MatchAirshipOptimizer.PeakParticlesPaused}, anim={MatchAirshipOptimizer.PeakAnimationsCulled}, lt={MatchAirshipOptimizer.PeakShipLightsCulled}");
         sb.AppendLine($"  Explosion Optimizer (enabled={MatchExplosionOptimizer.Enabled}):");
         sb.AppendLine($"    Requested / Allowed:          {MatchExplosionOptimizer.TotalExplosionsRequested} / {MatchExplosionOptimizer.ExplosionsAllowed}");
         sb.AppendLine($"    Coalesced / Capped / Culled:  {MatchExplosionOptimizer.ExplosionsCoalesced} / {MatchExplosionOptimizer.ExplosionsCapped} / {MatchExplosionOptimizer.ExplosionsCulledOffscreen}");
