@@ -58,6 +58,7 @@ public static class MatchProfiler
         MatchCloudOptimizer.ResetCounters();
         MatchHudOptimizer.ResetCounters();
         MatchOutlineOptimizer.ResetCounters();
+        MatchProjectileOptimizer.ResetCounters();
         MatchWaterOptimizer.ResetCounters();
     }
 
@@ -209,7 +210,13 @@ public static class MatchProfiler
         sb.AppendLine($"    Peak Avatars Culled:          {MatchAvatarOptimizer.PeakAvatarsCulled}");
         sb.AppendLine($"  Outline Optimizer (enabled={MatchOutlineOptimizer.Enabled}):");
         sb.AppendLine($"    Outline Passes Optimized:     {MatchOutlineOptimizer.OutlinePassesOptimized}");
-        sb.Append($"    Empty Outline Passes Skipped: {MatchOutlineOptimizer.EmptyOutlinePassesSkipped}");
+        sb.AppendLine($"    Empty Outline Passes Skipped: {MatchOutlineOptimizer.EmptyOutlinePassesSkipped}");
+        sb.AppendLine($"  Projectile Optimizer (enabled={MatchProjectileOptimizer.Enabled}):");
+        sb.AppendLine($"    Camera.main Lookups Cached:   {MatchProjectileOptimizer.CameraMainLookupsCached}");
+        sb.AppendLine($"    Idle Trail Updates Skipped:   {MatchProjectileOptimizer.IdleTrailUpdatesSkipped}");
+        sb.AppendLine($"    Trail Rebuilds Throttled:     {MatchProjectileOptimizer.TrailRebuildsThrottled}");
+        sb.AppendLine($"    Flare Quads Culled:           {MatchProjectileOptimizer.FlareQuadsCulled}");
+        sb.Append($"    Flare Raycasts Throttled:     {MatchProjectileOptimizer.FlareRaycastsThrottled}");
 
         MuseLog.Info(sb.ToString());
     }
