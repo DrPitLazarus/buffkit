@@ -59,6 +59,7 @@ public static class MatchProfiler
         MatchHudOptimizer.ResetCounters();
         MatchOutlineOptimizer.ResetCounters();
         MatchProjectileOptimizer.ResetCounters();
+        MatchSceneOptimizer.ResetCounters();
         MatchWaterOptimizer.ResetCounters();
     }
 
@@ -216,7 +217,13 @@ public static class MatchProfiler
         sb.AppendLine($"    Idle Trail Updates Skipped:   {MatchProjectileOptimizer.IdleTrailUpdatesSkipped}");
         sb.AppendLine($"    Trail Rebuilds Throttled:     {MatchProjectileOptimizer.TrailRebuildsThrottled}");
         sb.AppendLine($"    Flare Quads Culled:           {MatchProjectileOptimizer.FlareQuadsCulled}");
-        sb.Append($"    Flare Raycasts Throttled:     {MatchProjectileOptimizer.FlareRaycastsThrottled}");
+        sb.AppendLine($"    Flare Raycasts Throttled:     {MatchProjectileOptimizer.FlareRaycastsThrottled}");
+        sb.AppendLine($"  Scene Optimizer (enabled={MatchSceneOptimizer.Enabled}):");
+        sb.AppendLine($"    OverlapSphere Allocs Avoided: {MatchSceneOptimizer.OverlapSphereAllocsAvoided}");
+        sb.AppendLine($"    Distant Turret Updates Skip:  {MatchSceneOptimizer.DistantTurretUpdatesSkipped}");
+        sb.AppendLine($"    Camera Layer Culls Applied:   {MatchSceneOptimizer.CameraLayerCullsApplied}");
+        sb.AppendLine($"    Cubemap Lighting Skipped:     {MatchSceneOptimizer.CubemapLightingUpdatesSkipped}");
+        sb.Append($"    Offscreen Particle Allocs:    {MatchSceneOptimizer.OffscreenParticleAllocsAvoided}");
 
         MuseLog.Info(sb.ToString());
     }

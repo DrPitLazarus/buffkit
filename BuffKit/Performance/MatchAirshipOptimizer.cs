@@ -957,6 +957,7 @@ public static class MatchAirshipOptimizer
     {
         var lodGroups = ship.GetComponentsInChildren<LODGroup>(true);
         var lodControlled = new HashSet<Renderer>();
+        var validLodGroups = new List<LODGroup>(lodGroups.Length);
         for (var i = 0; i < lodGroups.Length; i++)
         {
             var lg = lodGroups[i];
@@ -974,6 +975,28 @@ public static class MatchAirshipOptimizer
                     }
                 }
             }
+
+            if (lg.lodCount > 1 && lods.Length >= lg.lodCount)
+            {
+                var lowestRenderers = lods[lg.lodCount - 1].renderers;
+                var hasLowestRenderer = false;
+                if (lowestRenderers != null)
+                {
+                    for (var k = 0; k < lowestRenderers.Length; k++)
+                    {
+                        if (lowestRenderers[k] != null)
+                        {
+                            hasLowestRenderer = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hasLowestRenderer)
+                {
+                    validLodGroups.Add(lg);
+                }
+            }
         }
 
         var allMeshRenderers = ship.GetComponentsInChildren<MeshRenderer>(true);
@@ -981,19 +1004,31 @@ public static class MatchAirshipOptimizer
         for (var i = 0; i < allMeshRenderers.Length; i++)
         {
             var r = allMeshRenderers[i];
-            if (r != null && !lodControlled.Contains(r) && r.bounds.size.sqrMagnitude <= MaxDetailRendererSizeSqr)
+            if (r == null || lodControlled.Contains(r) || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+
+            var sizeSqr = r.bounds.size.sqrMagnitude;
+            if (sizeSqr <= 0.001f || sizeSqr > MaxDetailRendererSizeSqr) continue;
+
+            var mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
             {
-                detailList.Add(r);
+                var meshSizeSqr = Vector3.Scale(mf.sharedMesh.bounds.size, r.transform.lossyScale).sqrMagnitude;
+                if (meshSizeSqr <= 0.001f || meshSizeSqr > MaxDetailRendererSizeSqr) continue;
             }
+
+            detailList.Add(r);
         }
 
         var animations = ship.GetComponentsInChildren<Animation>(true);
-        for (var i = 0; i < animations.Length; i++)
+        if (!(ship is StaticUnit || ship.isBoss))
         {
-            var anim = animations[i];
-            if (anim != null && anim.cullingType == AnimationCullingType.AlwaysAnimate)
+            for (var i = 0; i < animations.Length; i++)
             {
-                anim.cullingType = AnimationCullingType.BasedOnRenderers;
+                var anim = animations[i];
+                if (anim != null && anim.cullingType == AnimationCullingType.AlwaysAnimate)
+                {
+                    anim.cullingType = AnimationCullingType.BasedOnRenderers;
+                }
             }
         }
 
@@ -1011,7 +1046,7 @@ public static class MatchAirshipOptimizer
         return new ShipCullState
         {
             Ship = ship,
-            LodGroups = lodGroups,
+            LodGroups = validLodGroups.ToArray(),
             DetailRenderers = detailList.ToArray(),
             ParticleSystems = ship.GetComponentsInChildren<ParticleSystem>(true),
             Animations = animations,
@@ -1104,6 +1139,8 @@ public static class MatchAirshipOptimizer
         var animsCulled = 0;
         var lightsCulled = 0;
 
+        var localSide = NetworkedPlayer.Local != null ? NetworkedPlayer.Local.Side : -1;
+
         for (var i = 0; i < ships.Count; i++)
         {
             var ship = ships[i];
@@ -1117,7 +1154,7 @@ public static class MatchAirshipOptimizer
                 _shipCullStates[id] = state;
             }
 
-            if (ship.IsLocalShip)
+            if (ship.IsLocalShip || ship.isBoss || (ship is StaticUnit && localSide >= 0 && ship.Side == localSide))
             {
                 if (state.IsLodForced || state.IsDetailsCulled || state.IsParticlesPaused || state.IsAnimationsCulled || state.IsLightsCulled)
                 {
@@ -1130,7 +1167,8 @@ public static class MatchAirshipOptimizer
             var sqrDist = delta.sqrMagnitude;
             var isBehind = sqrDist > BehindCamCullMinSqrDist && Vector3.Dot(delta, camForward) < 0f;
 
-            var wantLod = sqrDist > DistantLodSqrDist || isBehind;
+            var isObjectiveOrStatic = ship is StaticUnit || ship.isBoss;
+            var wantLod = !isObjectiveOrStatic && (sqrDist > DistantLodSqrDist || isBehind);
             if (wantLod != state.IsLodForced)
             {
                 for (var j = 0; j < state.LodGroups.Length; j++)
@@ -1145,7 +1183,7 @@ public static class MatchAirshipOptimizer
             }
             if (state.IsLodForced) lodsForced += state.LodGroups.Length;
 
-            var wantDetails = sqrDist > DistantDetailCullSqrDist || isBehind;
+            var wantDetails = !isObjectiveOrStatic && (sqrDist > DistantDetailCullSqrDist || isBehind);
             if (wantDetails != state.IsDetailsCulled)
             {
                 if (wantDetails)
@@ -1203,7 +1241,7 @@ public static class MatchAirshipOptimizer
             }
             particlesPaused += state.PausedParticles.Count;
 
-            var wantAnims = sqrDist > DistantAnimCullSqrDist || isBehind;
+            var wantAnims = !isObjectiveOrStatic && (sqrDist > DistantAnimCullSqrDist || isBehind);
             if (wantAnims != state.IsAnimationsCulled)
             {
                 if (wantAnims)
