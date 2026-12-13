@@ -13,7 +13,7 @@ namespace BuffKit.SimpleFixes;
 /// renderers on a layer the main camera does not render.
 /// </summary>
 [HarmonyPatch]
-public static class FixInvisibleHighlightRenderers
+public static class FixInvisibleShipComponents
 {
     private const int DefaultHighlightWorkLayer = 30;
 
