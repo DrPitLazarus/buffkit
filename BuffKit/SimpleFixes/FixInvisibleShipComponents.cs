@@ -116,14 +116,16 @@ public static class FixInvisibleShipComponents
     }
 
     [HarmonyPatch(typeof(OutlineHighlightingPost), nameof(OutlineHighlightingPost.OnPreRender))]
+    [HarmonyPatch(typeof(OutlineHighlightingSimple), nameof(OutlineHighlightingSimple.OnPostRender))]
     [HarmonyFinalizer]
-    private static Exception OutlineHighlightingPost_OnPreRender_Finalizer(Exception __exception)
+    private static Exception OutlineHighlighting_RenderPass_Finalizer(Exception __exception)
     {
         RestoreAllMovedObjects();
         return __exception;
     }
 
     [HarmonyPatch(typeof(OutlineHighlightingPost), nameof(OutlineHighlightingPost.OnDisable))]
+    [HarmonyPatch(typeof(OutlineHighlightingSimple), nameof(OutlineHighlightingSimple.OnDisable))]
     [HarmonyPatch(typeof(OutlineHighlighting), nameof(OutlineHighlighting.OnDisable))]
     [HarmonyPatch(typeof(Mission), nameof(Mission.OnDisable))]
     [HarmonyPostfix]

@@ -1119,6 +1119,17 @@ public static class MatchAirshipOptimizer
         }
     }
 
+    private static void RestoreAndRemoveShipCullState(Ship ship)
+    {
+        if (ship == null) return;
+        var id = ship.GetInstanceID();
+        if (_shipCullStates.TryGetValue(id, out var state))
+        {
+            RestoreShipCullState(state);
+            _shipCullStates.Remove(id);
+        }
+    }
+
     [HarmonyPatch(typeof(Mission), nameof(Mission.Update))]
     [HarmonyPostfix]
     private static void Mission_Update_Postfix(Mission __instance)
@@ -1303,14 +1314,19 @@ public static class MatchAirshipOptimizer
         _staleShipIds.Clear();
         foreach (var kvp in _shipCullStates)
         {
-            if (kvp.Value.Ship == null)
+            if (kvp.Value.Ship == null || !kvp.Value.Ship.gameObject.activeInHierarchy)
             {
                 _staleShipIds.Add(kvp.Key);
             }
         }
         for (var i = 0; i < _staleShipIds.Count; i++)
         {
-            _shipCullStates.Remove(_staleShipIds[i]);
+            var staleId = _staleShipIds[i];
+            if (_shipCullStates.TryGetValue(staleId, out var staleState))
+            {
+                RestoreShipCullState(staleState);
+            }
+            _shipCullStates.Remove(staleId);
         }
 
         if (lodsForced > PeakLodsForced) PeakLodsForced = lodsForced;
@@ -1318,6 +1334,33 @@ public static class MatchAirshipOptimizer
         if (particlesPaused > PeakParticlesPaused) PeakParticlesPaused = particlesPaused;
         if (animsCulled > PeakAnimationsCulled) PeakAnimationsCulled = animsCulled;
         if (lightsCulled > PeakShipLightsCulled) PeakShipLightsCulled = lightsCulled;
+    }
+
+    [HarmonyPatch(typeof(Ship), nameof(Ship.OnRemoteDestroy))]
+    [HarmonyPatch(typeof(Ship), nameof(Ship.OnDisable))]
+    [HarmonyPatch(typeof(Ship), nameof(Ship.OnDestroy))]
+    [HarmonyPatch(typeof(Ship), nameof(Ship.RemoveGun))]
+    [HarmonyPrefix]
+    private static void Ship_BeforeLifecycleChange_Prefix(Ship __instance)
+    {
+        RestoreAndRemoveShipCullState(__instance);
+    }
+
+    [HarmonyPatch(typeof(Ship), nameof(Ship.AddGun))]
+    [HarmonyPostfix]
+    private static void Ship_AddGun_Postfix(Ship __instance)
+    {
+        RestoreAndRemoveShipCullState(__instance);
+    }
+
+    [HarmonyPatch(typeof(Turret), nameof(Turret.OnDisable))]
+    [HarmonyPrefix]
+    private static void Turret_OnDisable_Prefix(Turret __instance)
+    {
+        if (__instance != null && __instance.Ship != null)
+        {
+            RestoreAndRemoveShipCullState(__instance.Ship);
+        }
     }
 
     [HarmonyPatch(typeof(Mission), nameof(Mission.OnDisable))]
