@@ -24,8 +24,13 @@ A complete description of all features will be added soon. In the meantime, you 
     2. Open downloaded .zip file.
     3. Open your `Guns of Icarus Online` folder.
     4. Drag and drop .zip contents to your game folder, overwrite if prompted.
-    5. **Additional steps for Linux**: Use Proton and add to your launch options:  
-    `WINEDLLOVERRIDES="version=n,b" %command%`.
+    5. **Additional steps for Linux**:
+        1. In Steam, right-click the game and go to Properties.
+        2. Under General, add the following to your launch options:  
+        ```
+        WINEDLLOVERRIDES="version=n,b" %command%
+        ```
+        3. Under Compatibility, make sure "Proton Stable" is selected. If you have issues, try other Proton options.
 
 ## Uninstall Options
 1. Use either uninstall option in [BuffKit Mod Installer for Windows](BuffKitModInstaller/#readme).
