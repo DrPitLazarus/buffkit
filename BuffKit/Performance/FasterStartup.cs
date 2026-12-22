@@ -22,7 +22,6 @@ public static class FasterStartup
 {
     private static bool _enabled = true;
     private static bool _skipLauncherEntirely = false;
-    private static bool _firstPrepare = true;
 
     internal static bool Enabled => _enabled;
     internal static bool SkipLauncherEntirely => _skipLauncherEntirely;
@@ -72,9 +71,11 @@ public static class FasterStartup
 
     private static void Prepare()
     {
-        if (!_firstPrepare) return;
-        _firstPrepare = false;
+        PerformanceSettings.EnsureRegistered();
+    }
 
+    internal static void RegisterSettings()
+    {
         Settings.Settings.Instance.AddEntry("performance", "performance/faster startup", v => _enabled = v, _enabled);
         Settings.Settings.Instance.AddEntry("performance", "performance/skip launcher entirely", v => _skipLauncherEntirely = v, _skipLauncherEntirely);
     }
